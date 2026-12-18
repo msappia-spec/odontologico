@@ -41,8 +41,8 @@ contador anti-clonación y el nombre del dispositivo. No hay tablas de auditorí
 ni archivos binarios; los pagos existen como libro mayor contable
 (`transacciones_cc`) y como pagos de egresos (`pagos_egresos`), no como pasarela.
 
-**Pruebas:** 45 archivos `test_*.py` (más `conftest.py`) y **1092 casos**
-(1091 aprobados y 1 omitido; suite completa verificada).
+**Pruebas:** 45 archivos `test_*.py` (más `conftest.py`) y **1098 casos**
+(1097 aprobados y 1 omitido; suite completa verificada).
 
 **Conclusión de arquitectura:** es un **monolito modular por capas**, no un
 sistema de microservicios ni un monolito desordenado. La separación de
@@ -301,14 +301,14 @@ Odontologico/
 │   ├── crear_admin.py               # Primer superadmin + SECRET_KEY del archivo de entorno
 │   ├── configurar_url_vercel.py     # Guarda DATABASE_URL local de producción
 │   └── publicar.py                  # pytest + git + Vercel + verificación
-├── tests/                           # 45 archivos test_*.py, 1092 casos
+├── tests/                           # 45 archivos test_*.py, 1098 casos
 ├── .env.example                     # Variables documentadas
 ├── requirements.txt                 # Dependencias fijas de producción
 ├── requirements-dev.txt             # pytest + esprima
 ├── pytest.ini                       # pythonpath, testpaths, warnings
 ├── vercel.json                      # framework: fastapi
 ├── ejecutar.bat                     # Atajo Windows: levanta Uvicorn y muestra las URLs
-├── publicar.bat                     # Atajo Windows de scripts.publicar
+├── publicar.bat                     # Atajo Windows: actualiza el proyecto en Vercel
 ├── limpiar_vercel.bat               # Limpieza guiada de la base de Vercel/Neon
 ├── README.md                        # Guía funcional extensa
 └── DOCUMENTACION.md                 # Este documento
@@ -328,7 +328,7 @@ Odontologico/
 | `vercel.json` | Configuración mínima del framework FastAPI. |
 | `.vercelignore` | Excluye `.venv`, bases, `tests/`, `scripts/`, logs y secretos del deploy. |
 | `ejecutar.bat` | Levanta la app con el Python del `.venv` (`uvicorn app.main:app --host 0.0.0.0 --port 8000`); valida dependencias y puerto, y muestra URLs e IPs de la red. |
-| `publicar.bat` | Ejecuta `python -m scripts.publicar` con el Python del `.venv`. |
+| `publicar.bat` | Ejecuta `python -m scripts.publicar --solo-deploy` con el Python del `.venv`: pruebas → deploy en Vercel → verificación, sin commit ni push. |
 
 > **Nota:** `tests/` y `scripts/` no se empaquetan en Vercel (`.vercelignore`).
 > El runtime sólo necesita `app/` y las dependencias de `requirements.txt`.
@@ -826,7 +826,7 @@ Si no hay pendientes, responde `422`.
 
 | Dependencia | Versión | Propósito |
 |---|---:|---|
-| `pytest` | 9.1.1 | Ejecución de la suite de 1092 casos. |
+| `pytest` | 9.1.1 | Ejecución de la suite de 1098 casos. |
 | `esprima` | 4.0.1 | Parser JavaScript usado por pruebas de frontend/contratos. |
 
 ### 4.3. Frontend y herramientas externas
@@ -3198,6 +3198,10 @@ Hace, en orden: pytest → commit → push a GitHub → `vercel --prod --yes` �
 verificación de `/health`, `/` y `/medico`. Si falla un test, no toca Git ni
 Vercel.
 
+En Windows, `publicar.bat` (doble clic) hace sólo la parte de Vercel
+(`python -m scripts.publicar --solo-deploy`): pytest → deploy → verificación,
+sin commit ni push.
+
 ### 7.11. Seguridad y privacidad
 
 > El sistema maneja datos personales y clínicos. Antes de exponerlo a Internet
@@ -3493,7 +3497,7 @@ python -m pytest tests/test_facturacion.py -q
 - La suite no usa la base real.
 - WhatsApp se simula.
 - Los tests de deploy/publicación usan fakes y no tocan Git, Vercel ni la red.
-- Resultado actual: **1092 tests** (1091 aprobados y 1 omitido).
+- Resultado actual: **1098 tests** (1097 aprobados y 1 omitido).
 
 ### 8.5. Publicación
 
@@ -3503,7 +3507,8 @@ python -m pytest tests/test_facturacion.py -q
 python -m scripts.publicar
 ```
 
-o doble clic en `publicar.bat`.
+o doble clic en `publicar.bat` (sólo la parte de Vercel: deploy + verificación,
+sin commit ni push).
 
 **Por etapas:**
 
@@ -3771,9 +3776,9 @@ python -m pytest
 git ls-files
 ```
 
-**Fecha de última verificación:** 23/11/2026.
+**Fecha de última verificación:** 18/12/2026.
 **Versión de la app:** 1.0.0.
-**Resultado de la suite:** 1092 tests (1091 aprobados y 1 omitido).
+**Resultado de la suite:** 1098 tests (1097 aprobados y 1 omitido).
 
 ### 10.5. Conclusión
 

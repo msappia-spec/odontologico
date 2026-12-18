@@ -684,7 +684,7 @@ Odontologico/
 ├── requirements.txt
 ├── pytest.ini
 ├── ejecutar.bat                    # Doble clic: levanta la app (Uvicorn) y muestra las URLs
-├── publicar.bat                    # Doble clic: publica usando el intérprete del .venv
+├── publicar.bat                    # Doble clic: actualiza el proyecto en Vercel (deploy + verificación)
 ├── limpiar_vercel.bat              # Doble clic: limpia las tablas de Vercel/Neon
 ├── .env.example
 └── README.md
@@ -804,8 +804,12 @@ python -m scripts.publicar -m "Arregla el panel"  # con mensaje de commit propio
 python -m scripts.publicar --simulacro            # muestra qué haría, sin escribir nada
 ```
 
-En Windows también está `publicar.bat` en la raíz (doble clic): usa el
-intérprete del `.venv` y deja la ventana abierta para leer el resultado.
+En Windows también está `publicar.bat` en la raíz (doble clic): **actualiza el
+proyecto en Vercel** sin tocar Git. Usa el intérprete del `.venv`, corre las
+pruebas, ejecuta el deploy (`--solo-deploy`), verifica la URL publicada y deja
+la ventana abierta para leer el resultado. Acepta las mismas opciones
+(`publicar.bat --sin-tests`, `publicar.bat --simulacro`, …). Para además
+*commitear* y empujar a GitHub, usá `python -m scripts.publicar`.
 
 | Opción | Para qué sirve |
 |---|---|
@@ -2232,7 +2236,7 @@ RP_ORIGIN=""               # origen exacto (http://localhost:8000 o https://…)
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-Cubren (**1092 pruebas**, 1091 aprobadas y 1 omitida): creación y validación de turnos, solapamientos (exacto,
+Cubren (**1098 pruebas**, 1097 aprobadas y 1 omitida): creación y validación de turnos, solapamientos (exacto,
 parcial y contiguo), el **sello de cambios de la agenda**
 (`test_turnos_sello.py`: huella estable sin cambios y distinta al crear,
 confirmar, cancelar o reprogramar; el circuito real `1`/`si` y `2`/`no` del

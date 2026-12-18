@@ -49,3 +49,11 @@ publicar.bat
 .env
 .env.local
 .env.*.local
+
+# Notas y credenciales de esta maquina (token de Meta, clave SSH, codigos de
+# recuperacion de Vercel, password de WAHA): nunca se suben en un deploy.
+tocken.txt
+tokens.txt
+token.txt
+/oracle virtual/
+/waha - como entrar/
