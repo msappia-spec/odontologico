@@ -5,9 +5,14 @@ El ``POST /whatsapp/webhook`` recibe los eventos de WAHA. Sólo procesa
 
 * ``1`` / ``si`` o ``2`` / ``no`` cuando hay un recordatorio pendiente:
   confirman o cancelan el turno guardado en la conversación.
-* cualquier otro texto: lo contesta el **FAQ Bot** (``whatsapp_bot_service``),
-  que muestra el menú numerado configurable desde *Bot WhatsApp*
-  (``/whatsapp/menu``).
+* un saludo o palabra clave (``hola``, ``menu``, ``inicio``, ``turno``…) o una
+  tecla válida: lo contesta el **FAQ Bot** (``whatsapp_bot_service``), que
+  muestra el menú numerado configurable desde *Bot WhatsApp*
+  (``/whatsapp/menu``) o ejecuta la opción elegida;
+* cualquier otro texto o una tecla que no existe: el bot queda en **modo
+  silencioso**, no envía nada por WhatsApp y el webhook responde 200 con
+  ``tipo = IGNORADO`` (igual que los eventos que no son de pacientes) para que
+  WAHA no reintente.
 
 WhatsApp puede entregar el remitente como un identificador de privacidad
 (``50783827554549@lid``) en lugar del número. En ese caso el webhook usa el
@@ -68,6 +73,12 @@ def _procesar_texto_del_bot(
     """
     resultado = whatsapp_bot_service.responder_mensaje(db, telefono, texto)
 
+    if resultado.tipo == "IGNORADO":
+        # Mensaje fuera del menú: el bot no envió nada por WhatsApp (modo
+        # silencioso). Se confirma la recepción con 200 para que WAHA no
+        # reintente el evento.
+        return _respuesta_ignorada(mensaje_id, resultado.telefono)
+
     if resultado.tipo in ("CONFIRMACION", "CANCELACION"):
         return WebhookProcesadoResponse(
             tipo="CONFIRMACION",
@@ -113,8 +124,12 @@ def _procesar_texto_del_bot(
         "contesta al mismo '@lid'.\n\n"
         "* Si hay un recordatorio pendiente para ese teléfono, '1' o 'si' "
         "confirma el turno y '2' o 'no' lo cancela ('tipo': 'CONFIRMACION').\n"
-        "* Cualquier otro texto lo contesta el *FAQ Bot* con el menú numerado "
-        "configurado en *Bot WhatsApp* ('tipo': 'BOT')."
+        "* Un saludo o palabra clave ('hola', 'menu', 'inicio', 'turno'...) o "
+        "una tecla válida los contesta el *FAQ Bot* con el menú numerado "
+        "configurado en *Bot WhatsApp* ('tipo': 'BOT').\n"
+        "* Cualquier otro texto o una tecla que no existe se ignora en "
+        "silencio: no se envía nada por WhatsApp y se responde 200 con "
+        "'tipo': 'IGNORADO'."
     ),
 )
 def recibir_webhook(

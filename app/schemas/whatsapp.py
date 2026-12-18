@@ -102,8 +102,12 @@ class WebhookProcesadoResponse(BaseModel):
     * ``BOT`` — mensaje de **texto libre** del paciente: lo contesta el FAQ Bot
       (``app.services.whatsapp_bot_service``) y se devuelve la ``opcion``
       detectada, el ``respuesta`` enviado y el ``mensaje_id_saliente`` de WAHA.
-      ``atencion_manual`` queda en ``True`` cuando el texto no es una opción del
-      menú: no hay respuesta automática y lo tiene que atender una secretaria.
+      ``atencion_manual`` queda en ``True`` cuando la opción elegida deriva a una
+      secretaria: no hay respuesta automática y lo tiene que atender una
+      persona.
+    * ``IGNORADO`` — mensaje que el bot descarta **en silencio** (fromMe, grupo,
+      evento que no es de un paciente o texto/tecla fuera del menú): no se envía
+      nada por WhatsApp y se responde 200 para que WAHA no reintente.
 
     Los campos de cada rama son opcionales para poder tipar las dos respuestas
     con un único modelo (retrocompatible con el contrato anterior del webhook).
@@ -114,7 +118,8 @@ class WebhookProcesadoResponse(BaseModel):
         default="BOT",
         description=(
             "Tipo de mensaje procesado: 'CONFIRMACION' (1/si o 2/no), 'BOT' "
-            "(menú o respuesta), 'IGNORADO' (fromMe, grupo u otro evento)"
+            "(menú o respuesta), 'IGNORADO' (fromMe, grupo, otro evento o "
+            "mensaje fuera del menú que el bot ignora en silencio)"
         ),
     )
 
@@ -134,7 +139,10 @@ class WebhookProcesadoResponse(BaseModel):
     mensaje_id_saliente: Optional[str] = None
     atencion_manual: bool = Field(
         default=False,
-        description="True cuando el mensaje necesita atención humana (opción 4)",
+        description=(
+            "True cuando una opción del menú deriva a una secretaria (no hubo "
+            "respuesta automática)"
+        ),
     )
 
     # --- Común a las dos ramas ---
@@ -160,6 +168,7 @@ class RespuestaBot(BaseModel):
         "CONFIRMACION",
         "CANCELACION",
         "CONFIRMACION_PENDIENTE",
+        "IGNORADO",
     ]
     opcion: Optional[str] = Field(
         default=None, description="Opción del menú detectada ('1'..'4'), si hubo"

@@ -499,6 +499,7 @@ def test_sin_numero_real_la_conversacion_conserva_el_lid(client, db_session, env
         "info",
         "TURNOS",
         "Menú",
+        "inicio",
         "hola, quería información",
     ],
 )
@@ -584,31 +585,41 @@ def test_opcion_4_no_responde_y_registra_atencion_manual(
 @pytest.mark.parametrize(
     "mensaje",
     [
+        "Gracias",
+        "Ok",
+        "Ya llegué",
         "¿Atienden por la tarde?",
         "Necesito un implante urgente",
         "¿Cuánto sale un blanqueamiento?",
         "🙂",
         "23",
         "no entiendo",
-        "gracias",
     ],
 )
-def test_texto_libre_sin_confirmacion_muestra_el_menu(client, envios, mensaje):
+def test_texto_libre_fuera_de_menu_se_ignora_en_silencio(client, envios, mensaje):
+    """Modo silencioso: no es palabra clave ni tecla, no se envía nada."""
     data = _enviar_texto(client, mensaje)
 
-    assert data["tipo"] == "BOT"
+    assert data["status"] == "ignorado"
+    assert data["tipo"] == "IGNORADO"
+    assert data["telefono"] == TELEFONO
+    assert data["mensaje_id_entrante"] == WAMID_ENTRANTE
+    assert data["respuesta"] is None
+    assert data["mensaje_id_saliente"] is None
     assert data["atencion_manual"] is False
-    assert data["respuesta"] == whatsapp_bot_service.MENU_PRINCIPAL
-    assert len(envios) == 1
+    assert envios == []
 
 
-def test_una_tecla_inexistente_tambien_vuelve_al_menu(client, envios):
-    data = _enviar_texto(client, "7")
+@pytest.mark.parametrize("tecla", ["0", "7", "9", "opción 7"])
+def test_una_tecla_que_no_existe_se_ignora_en_silencio(client, envios, tecla):
+    data = _enviar_texto(client, tecla)
 
-    assert data["tipo"] == "BOT"
-    assert data["atencion_manual"] is False
-    assert data["respuesta"] == whatsapp_bot_service.MENU_PRINCIPAL
-    assert len(envios) == 1
+    assert data["status"] == "ignorado"
+    assert data["tipo"] == "IGNORADO"
+    assert data["telefono"] == TELEFONO
+    assert data["respuesta"] is None
+    assert data["mensaje_id_saliente"] is None
+    assert envios == []
 
 
 def test_el_bot_guarda_el_estado_menu_del_contacto(client, db_session, envios):
@@ -693,22 +704,29 @@ def test_una_respuesta_invalida_repite_la_pregunta_y_mantiene_el_estado(
     assert actualizado["estado_turno"] == "PENDIENTE"
 
 
-def test_despues_de_confirmar_vuelve_al_menu(client, envios, doctor, paciente):
+def test_despues_de_confirmar_un_gracias_no_recibe_respuesta(
+    client, envios, doctor, paciente
+):
     _recordatorio_pendiente(client, doctor, paciente)
 
     confirmacion = _enviar_texto(client, "1")
     assert confirmacion["estado_turno"] == "CONFIRMADO"
 
+    envios_antes = len(envios)
     otro = _enviar_texto(client, "gracias")
-    assert otro["tipo"] == "BOT"
-    assert otro["respuesta"] == whatsapp_bot_service.MENU_PRINCIPAL
+
+    assert otro["tipo"] == "IGNORADO"
+    assert otro["respuesta"] is None
+    assert len(envios) == envios_antes
 
 
-def test_sin_confirmacion_pendiente_un_texto_muestra_el_menu(client, envios):
+def test_una_frase_con_la_palabra_turno_si_muestra_el_menu(client, envios):
+    """«turno» es palabra clave: la frase se atiende como saludo inicial."""
     data = _enviar_texto(client, "¿me pasás un turno?")
 
     assert data["tipo"] == "BOT"
     assert data["respuesta"] == whatsapp_bot_service.MENU_PRINCIPAL
+    assert len(envios) == 1
 
 
 def test_el_webhook_confirma_la_recepcion_si_falla_el_envio_saliente(

@@ -23,7 +23,7 @@ El **Módulo 1** implementa:
    contesta los **mensajes de texto libre** con el *FAQ Bot* y el **menú
    configurable** en la vista *Bot WhatsApp* (texto libre, precio de la consulta,
    obras sociales, ubicación o derivar a una secretaria; lo que no es del menú
-   queda como *Atención Manual Requerida*).
+   se ignora en silencio, sin enviar nada).
 4. **Recordatorios del panel con dos caminos y respuesta automática**
    (`GET /api/v1/whatsapp/recordatorios-pendientes`): la pestaña *Recordatorios
    Pendientes* lista los turnos próximos y permite mandar el aviso **por la API
@@ -2033,7 +2033,7 @@ vez que arranca la aplicación.
 | tecla de una opción `UBICACION` | dirección y horarios del consultorio (`WHATSAPP_CONSULTORIO_*`) |
 | tecla de una opción `TEXTO` | el mensaje escrito por la secretaría en el panel |
 | tecla de una opción `SECRETARIA` | **Atención Manual Requerida** (no responde: queda para una secretaria) |
-| tecla que no existe o cualquier otro texto | vuelve a mostrar el menú principal |
+| tecla que no existe o cualquier otro texto | **silencio**: no se envía nada (modo silencioso); el webhook responde `200` con `tipo = IGNORADO` |
 
 #### Menú configurable desde el panel
 
@@ -2055,9 +2055,14 @@ vez que arranca la aplicación.
   acentos y emojis con `unicodedata` (NFKD), así que `"Holá"`, `"1️⃣"` (el
   teclado de WhatsApp) y `"OPCIÓN: 3"` se entienden igual.
 - **Detección de la opción.** `detectar_opcion` acepta `1`, `1.`, `(1)`, `n°1`,
-  `opcion 1`… pero **un sólo dígito**: `23` no es una opción del menú y vuelve
-  al menú principal. Un número fuera del menú configurado (`7`) también muestra
-  el menú.
+  `opcion 1`… pero **un sólo dígito**: `23` no es una opción del menú y se
+  ignora en silencio. Un número fuera del menú configurado (`7`) también se
+  ignora.
+- **Modo silencioso.** Si el texto no es un saludo/palabra clave (`hola`,
+  `menu`, `inicio`, `turno`, `info`, …) ni una tecla válida del menú —por
+  ejemplo `Gracias`, `Ok`, `Ya llegué` o un número inexistente— el bot **no
+  envía nada** por WhatsApp: responde `200` con `tipo = IGNORADO` y sólo deja
+  una línea `INFO` en el log (`mensaje fuera de menú ignorado en silencio`).
 - **Precio.** Se formatea con los separadores argentinos (`$18.000,00`) y, si la
   prestación no está cargada, se avisa que no se pudo consultar el valor (el
   `logger.warning` queda en los logs).
@@ -2100,11 +2105,15 @@ El resto responde `200` con `"tipo": "IGNORADO"` para que WAHA no reintente.
 `estado_whatsapp = RESPONDIDO`. Cualquier otra respuesta repite la pregunta y
 mantiene el estado pendiente.
 
-**Cualquier otro texto** → lo contesta el FAQ Bot. Responde `200` con
-`"tipo": "BOT"`, la `opcion` detectada (`null` si no es del menú), el
+**Saludo, palabra clave o tecla del menú** → lo contesta el FAQ Bot. Responde
+`200` con `"tipo": "BOT"`, la `opcion` detectada (`null` si fue un saludo), el
 `respuesta` enviado y `atencion_manual: true` cuando una opción deriva a una
-persona. Si no hay confirmación pendiente y el texto no es una opción, se
-muestra el **menú principal numerado**.
+persona.
+
+**Cualquier otro texto** (fuera del menú: `Gracias`, `Ok`, `Ya llegué`, un
+número inexistente…) → **modo silencioso**: el bot no envía nada por WhatsApp y
+el webhook responde `200` con `"tipo": "IGNORADO"`, `status: "ignorado"` y sin
+`respuesta` ni `mensaje_id_saliente`.
 
 Los mensajes se parsean con esquemas Pydantic tolerantes a campos extra. Los
 eventos ignorados también responden `200`.

@@ -8,7 +8,15 @@ consultorio y los contesta sin intervención humana con un menú configurable:
     2  ->  obras sociales con convenio (opción de tipo OBRAS_SOCIALES)
     3  ->  dirección y horarios del consultorio (opción de tipo UBICACION)
     4  ->  *Atención Manual Requerida* (opción de tipo SECRETARIA)
-    cualquier otro texto  ->  *Atención Manual Requerida*
+    cualquier otro texto  ->  se ignora en silencio (no se envía nada)
+
+El bot funciona en **modo silencioso** ante los mensajes que no son del menú:
+si el paciente escribe algo que no es una palabra clave (``hola``, ``menu``,
+``inicio``, ``turnos``…) ni una tecla válida (``"Gracias"``, ``"Ok"``, ``"Ya
+llegué"`` o un número que no existe), no se contesta por WhatsApp y el webhook
+responde ``200`` con ``tipo = IGNORADO``. Sólo las opciones de tipo
+``SECRETARIA`` (y un saludo con el menú vacío) dejan el registro
+*Atención Manual Requerida* sin enviar mensaje.
 
 Los números del ejemplo son los del menú histórico por defecto: la secretaría
 puede renumerarlos, cambiar los títulos o reemplazar la acción de cada tecla.
@@ -174,7 +182,7 @@ def detectar_opcion(texto_normalizado: str) -> Optional[str]:
     Reconoce las formas en que la gente contesta de verdad: el número solo, con
     paréntesis o punto, con la palabra "opción" adelante o con el emoji del
     teclado. Devuelve también un dígito que no esté en el menú para que el
-    llamador pueda registrarlo en el log de atención manual.
+    llamador lo descarte en silencio (mensaje fuera de menú).
     """
     candidato = texto_normalizado.strip(PUNTUACION_BORDES)
     coincidencia = PATRON_OPCION.fullmatch(candidato)
@@ -434,6 +442,40 @@ def _atencion_manual(
     )
 
 
+def _ignorar(
+    *,
+    destinatario: str,
+    texto_entrante: str,
+    opcion: Optional[str],
+    motivo: str,
+) -> RespuestaBot:
+    """Descarta el mensaje **sin enviar nada** (modo silencioso del bot).
+
+    Es el camino de todo texto o tecla que no es del menú (``"Gracias"``,
+    ``"Ok"``, ``"Ya llegué"`` o un número que no existe): no se llama a WAHA,
+    el paciente no recibe ningún mensaje y el webhook contesta ``200`` con
+    ``tipo = IGNORADO`` para que no reintente. Sólo queda una línea en el log
+    (nivel ``INFO``) para poder rastrear la conversación.
+    """
+    logger.info(
+        "FAQ Bot: mensaje fuera de menú ignorado en silencio: "
+        "telefono=%s opcion=%s motivo=%s mensaje=%r",
+        destinatario or "?",
+        opcion,
+        motivo,
+        texto_entrante,
+    )
+    return RespuestaBot(
+        telefono=destinatario,
+        texto_entrante=texto_entrante,
+        tipo="IGNORADO",
+        opcion=opcion,
+        respuesta=None,
+        mensaje_id_saliente=None,
+        atencion_manual=False,
+    )
+
+
 def _responder_opcion(
     db: Session,
     opcion: OpcionMenuWhatsApp,
@@ -668,8 +710,9 @@ def responder_mensaje(db: Session, telefono: str, texto: str) -> RespuestaBot:
     3. Si no hay confirmación pendiente, lee el **menú vigente** (opciones
        activas) y ejecuta la acción de la tecla elegida.
     4. Un saludo o palabra clave envía el menú.
-    5. **Cualquier otro mensaje** también muestra el menú: es la forma de volver
-       al inicio cuando el paciente escribe algo que el bot no reconoce.
+    5. **Cualquier otro mensaje** (texto libre fuera del menú o una tecla que no
+       existe) se ignora en silencio: no se envía nada por WhatsApp y el
+       resultado es ``tipo = IGNORADO``.
 
     :param db: sesión para leer el menú, ``Prestacion`` y ``ObraSocial``.
     :param telefono: número del remitente tal como llega en el webhook (``from``).
@@ -711,23 +754,13 @@ def responder_mensaje(db: Session, telefono: str, texto: str) -> RespuestaBot:
     if numero is not None:
         opcion = next((o for o in opciones if o.numero == numero), None)
         if opcion is None:
-            logger.info(
-                "FAQ Bot: la opción %s no existe en el menú; se muestra el menú a %s",
-                numero,
-                destinatario or "?",
-            )
-            if not opciones:
-                return _atencion_manual(
-                    destinatario=destinatario,
-                    texto_entrante=texto,
-                    opcion=numero,
-                    motivo="el menú no tiene opciones activas",
-                )
-            return _responder(
-                tipo="MENU",
+            # Una tecla que no está en el menú (o un menú sin opciones activas)
+            # es un mensaje fuera de menú: se ignora sin contestar.
+            return _ignorar(
                 destinatario=destinatario,
                 texto_entrante=texto,
-                respuesta=mensaje_menu(opciones),
+                opcion=numero,
+                motivo=f"la tecla {numero} no está en el menú",
             )
         logger.info(
             "FAQ Bot: opción %s (%s) elegida por %s",
@@ -759,17 +792,13 @@ def responder_mensaje(db: Session, telefono: str, texto: str) -> RespuestaBot:
             respuesta=mensaje_menu(opciones),
         )
 
-    # --- Texto libre no reconocido: se vuelve al menú ------------------------
-    if not opciones:
-        return _atencion_manual(
-            destinatario=destinatario,
-            texto_entrante=texto,
-            opcion=None,
-            motivo="el menú no tiene opciones activas",
-        )
-    return _responder(
-        tipo="MENU",
+    # --- Texto libre fuera del menú: modo silencioso -------------------------
+    # No es un saludo ni una palabra clave ni una tecla del menú: no se envía
+    # nada por WhatsApp (no se molesta al paciente con un menú que no pidió) y
+    # el webhook contesta 200 con tipo IGNORADO.
+    return _ignorar(
         destinatario=destinatario,
         texto_entrante=texto,
-        respuesta=mensaje_menu(opciones),
+        opcion=None,
+        motivo="texto fuera del menú",
     )

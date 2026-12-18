@@ -384,11 +384,13 @@ def test_el_bot_respeta_el_orden_los_tipos_y_los_numeros_configurados(
     assert manual.respuesta is None
     assert len(envios) == enviados_antes
 
-    # Una tecla que ya no existe en el menú también vuelve al menú principal.
+    # Una tecla que ya no existe en el menú se ignora en silencio (modo
+    # silencioso): no se envía nada y el resultado queda como IGNORADO.
     inexistente = whatsapp_bot_service.responder_mensaje(db_session, TELEFONO, "9")
-    assert inexistente.tipo == "MENU"
+    assert inexistente.tipo == "IGNORADO"
     assert inexistente.atencion_manual is False
-    assert inexistente.respuesta == saludo.respuesta
+    assert inexistente.respuesta is None
+    assert len(envios) == enviados_antes
 
 
 def test_si_todas_las_opciones_estan_de_baja_el_bot_pide_atencion_manual(

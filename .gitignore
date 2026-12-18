@@ -51,3 +51,8 @@ htmlcov/
 # Tienen datos personales: nunca van al repositorio.
 /access/
 /backups/
+
+# --- Notas locales con credenciales (clave SSH, códigos de recuperación) ---
+# Son apuntes de esta máquina: nunca van al repositorio.
+/oracle virtual/
+/waha - como entrar/

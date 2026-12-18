@@ -540,10 +540,13 @@ adicional.
    el horario y el profesional.
 5. Sin confirmación pendiente, lee el menú activo de `opciones_menu_whatsapp`
    (o las cuatro opciones históricas si la tabla está vacía). Si el texto es un
-   saludo o una tecla válida, responde según la opción (`TEXTO`, `PRECIO`,
+   saludo o palabra clave (`hola`, `menu`, `inicio`, `turno`, `info`…) envía el
+   menú; si es una tecla válida, responde según la opción (`TEXTO`, `PRECIO`,
    `OBRAS_SOCIALES`, `UBICACION` o `SECRETARIA`).
-6. Cualquier otro texto muestra el **menú principal numerado**. Sólo una opción
-   `SECRETARIA` deriva a `Atención Manual Requerida`.
+6. Cualquier otro texto o una tecla que no existe se **ignora en silencio**: no
+   se envía nada por WhatsApp y el webhook responde `200` con
+   `tipo = IGNORADO`. Sólo una opción `SECRETARIA` (y un saludo con el menú sin
+   opciones activas) deriva a `Atención Manual Requerida`.
 
 No hay `GET` de verificación: WAHA no lo usa. El webhook se configura en WAHA
 apuntando a `/api/v1/whatsapp/webhook` con el evento `message`.
